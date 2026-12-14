@@ -1,0 +1,4 @@
+Viper.app/
+*.dmg
+.dmg-staging/
+.DS_Store
