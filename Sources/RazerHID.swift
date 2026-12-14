@@ -11,7 +11,14 @@ struct MouseReading: Sendable {
     var charging: Bool?
     var pollHertz: Int?
     var brightness: Int?
+    var sideButtons: [SideButtonMapping] = []
     var message: String?
+}
+
+struct SideButtonMapping: Sendable, Equatable, Identifiable {
+    var id: UInt8
+    var action: SideButtonAction?
+    var title: String { RazerProtocol.sideButtonTitle(id) }
 }
 
 enum HIDAccess {
@@ -88,6 +95,45 @@ final class RazerHID {
         }
     }
 
+    func setSideButton(_ id: UInt8, _ action: SideButtonAction) -> MouseReading {
+        runner.sync {
+            do {
+                try self.openDevice()
+                let block = RazerProtocol.functionBlock(action: action, id: id)
+                guard let current = self.transact(RazerProtocol.getButtonFunction(id: id)),
+                      let original = RazerProtocol.functionBlock(from: current, id: id) else {
+                    var reading = self.readOnQueue()
+                    reading.message = "Could not read that side button before changing it."
+                    return reading
+                }
+                if original == block {
+                    return self.readOnQueue()
+                }
+                _ = self.transact(RazerProtocol.setButtonFunction(id: id, block: block))
+                if let after = self.transact(RazerProtocol.getButtonFunction(id: id)),
+                   RazerProtocol.functionBlock(from: after, id: id) == block {
+                    self.log("side button \(String(format: "0x%02x", id)) \(action.rawValue)")
+                    return self.readOnQueue()
+                }
+                _ = self.transact(RazerProtocol.setButtonFunction(id: id, block: original))
+                let checked = self.transact(RazerProtocol.getButtonFunction(id: id))
+                    .flatMap { RazerProtocol.functionBlock(from: $0, id: id) }
+                let restored = checked == Optional(original)
+                self.log("side button \(String(format: "0x%02x", id)) rejected restored=\(restored)")
+                var reading = self.readOnQueue()
+                reading.message = restored
+                    ? "That mapping did not stick. The previous one is still on the mouse."
+                    : "That mapping did not stick, and the previous one could not be restored."
+                return reading
+            } catch {
+                var reading = MouseReading()
+                reading.message = error.localizedDescription
+                self.log(error.localizedDescription)
+                return reading
+            }
+        }
+    }
+
     private func readOnQueue() -> MouseReading {
         var reading = MouseReading()
         do {
@@ -111,6 +157,13 @@ final class RazerHID {
             }
             if let report = transact(RazerProtocol.getBrightness()) {
                 reading.brightness = RazerProtocol.brightness(from: report)
+            }
+            reading.sideButtons = RazerProtocol.sideButtonIDs.compactMap { id in
+                guard let report = transact(RazerProtocol.getButtonFunction(id: id)),
+                      let block = RazerProtocol.functionBlock(from: report, id: id) else {
+                    return nil
+                }
+                return SideButtonMapping(id: id, action: SideButtonAction.matching(block, id: id))
             }
         } catch {
             reading.connected = false
@@ -294,7 +347,7 @@ private enum HIDError: LocalizedError {
         case .notFound:
             return "Plug in the Viper Ultimate dongle, then click the menu bar icon again."
         case .openFailed(let code) where code == kIOReturnNotPermitted:
-            return "macOS blocked the mouse. Allow Viper under Input Monitoring, then click the menu bar icon again."
+            return "macOS blocked the mouse. Allow RazerMacOS under Input Monitoring, then click the menu bar icon again."
         case .openFailed(let code) where code == kIOReturnExclusiveAccess:
             return "Razer’s driver currently has exclusive access to the mouse."
         case .openFailed(let code):

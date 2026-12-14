@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>Viper</string>
+	<string>RazerMacOS</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.viper.menu</string>
 	<key>CFBundleDisplayName</key>
-	<string>Viper</string>
+	<string>RazerMacOS</string>
 	<key>CFBundleName</key>
-	<string>Viper</string>
+	<string>RazerMacOS</string>
 	<key>CFBundleIconFile</key>
-	<string></string>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

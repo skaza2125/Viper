@@ -18,6 +18,11 @@ enum StatusBarDisplay: String, CaseIterable, Identifiable {
     }
 }
 
+enum SideButtonSelection: Hashable {
+    case action(SideButtonAction)
+    case custom
+}
+
 private enum ViperDefaults {
     static let statusBarDisplay = "statusBarDisplay"
 }
@@ -95,6 +100,11 @@ final class RazerMouse: ObservableObject {
         run { $0.setBrightness(brightness) }
     }
 
+    func setSideButton(_ id: UInt8, _ action: SideButtonAction) {
+        guard reading.sideButtons.first(where: { $0.id == id })?.action != action else { return }
+        run { $0.setSideButton(id, action) }
+    }
+
     func setOpensAtLogin(_ enabled: Bool) {
         do {
             if enabled {
@@ -145,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "computermouse", accessibilityDescription: "Viper")
+            let image = NSImage(systemSymbolName: "computermouse", accessibilityDescription: "RazerMacOS")
             image?.isTemplate = true
             button.image = image
             button.target = self
@@ -299,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusTitle() {
         guard let button = statusItem?.button else { return }
-        let mouseImage = NSImage(systemSymbolName: "computermouse", accessibilityDescription: "Viper")
+        let mouseImage = NSImage(systemSymbolName: "computermouse", accessibilityDescription: "RazerMacOS")
         mouseImage?.isTemplate = true
         button.image = mouseImage
 
@@ -358,6 +368,7 @@ struct ViperPanel: View {
                 battery
                 dpi
                 polling
+                sideButtons
                 lighting
             } else if mouse.busy {
                 Text("Connecting to the mouse…")
@@ -412,7 +423,7 @@ struct ViperPanel: View {
 
     private var permission: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("macOS has to allow Viper to talk to the mouse. That permission is called Input Monitoring. Turn Viper on in that list. This update needs the switch again if you already allowed an earlier launch. Viper uses it for DPI, the logo light, and battery, not to record clicks.")
+            Text("macOS has to allow RazerMacOS to talk to the mouse. That permission is called Input Monitoring. Turn RazerMacOS on in that list. This update needs the switch again if you already allowed an earlier launch. RazerMacOS uses it for DPI, the logo light, battery, and side buttons, not to record clicks.")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Allow Input Monitoring") {
@@ -489,6 +500,52 @@ struct ViperPanel: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private var sideButtons: some View {
+        Group {
+            if !mouse.reading.sideButtons.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Side buttons")
+                        .font(.subheadline.weight(.semibold))
+                    ForEach(mouse.reading.sideButtons) { mapping in
+                        HStack {
+                            Text(mapping.title)
+                                .font(.callout)
+                            Spacer(minLength: 8)
+                            Picker(mapping.title, selection: Binding(
+                                get: {
+                                    if let action = mapping.action {
+                                        return SideButtonSelection.action(action)
+                                    }
+                                    return .custom
+                                },
+                                set: { selection in
+                                    if case .action(let action) = selection {
+                                        mouse.setSideButton(mapping.id, action)
+                                    }
+                                }
+                            )) {
+                                if mapping.action == nil {
+                                    Text("Custom").tag(SideButtonSelection.custom)
+                                }
+                                ForEach(SideButtonAction.options(for: mapping.id)) { action in
+                                    Text(action.label(for: mapping.id)).tag(SideButtonSelection.action(action))
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(maxWidth: 168)
+                        }
+                    }
+                    Text("Saved on the mouse, so it keeps working after you quit RazerMacOS. Back and Forward are the thumb buttons. Right 6 and Right 7 are the other side.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

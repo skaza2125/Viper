@@ -1,4 +1,5 @@
 Viper.app/
+RazerMacOS.app/
 *.dmg
 .dmg-staging/
 .DS_Store

@@ -147,4 +147,140 @@ enum RazerProtocol {
         guard report.count >= 11 else { return nil }
         return Int(report[10])
     }
+
+    /// Thumb buttons, then the pair on the other side. Confirmed by command 0x02/0x84 on this mouse.
+    static let sideButtonIDs: [UInt8] = [0x04, 0x05, 0x06, 0x07]
+
+    static func sideButtonTitle(_ id: UInt8) -> String {
+        switch id {
+        case 0x04: return "Back"
+        case 0x05: return "Forward"
+        case 0x06: return "Right 6"
+        case 0x07: return "Right 7"
+        default: return "Button \(id)"
+        }
+    }
+
+    /// Profile slot 1, base layer. Class 0x02, id 0x8C, 10 argument bytes.
+    static func getButtonFunction(id: UInt8) -> [UInt8] {
+        var arguments = [UInt8](repeating: 0, count: 10)
+        arguments[0] = stored
+        arguments[1] = id
+        return report(transaction: settingsTransaction, commandClass: 0x02, commandID: 0x8C, arguments: arguments)
+    }
+
+    /// Same entry, written with class 0x02, id 0x0C. The 7-byte function starts at argument 3.
+    static func setButtonFunction(id: UInt8, block: [UInt8]) -> [UInt8] {
+        var arguments = [UInt8](repeating: 0, count: 10)
+        arguments[0] = stored
+        arguments[1] = id
+        for (offset, byte) in block.prefix(7).enumerated() {
+            arguments[3 + offset] = byte
+        }
+        return report(transaction: settingsTransaction, commandClass: 0x02, commandID: 0x0C, arguments: arguments)
+    }
+
+    /// Reply arguments 3–9. Requires the button id to be echoed.
+    static func functionBlock(from report: [UInt8], id: UInt8) -> [UInt8]? {
+        guard report.count >= 18,
+              report[6] == 0x02,
+              report[7] == 0x8C || report[7] == 0x0C,
+              report[9] == id else {
+            return nil
+        }
+        return Array(report[11..<18])
+    }
+
+    static func functionBlock(action: SideButtonAction, id: UInt8) -> [UInt8] {
+        switch action {
+        case .default:
+            switch id {
+            case 0x06: return mediaFunction(0x00B6)
+            case 0x07: return mediaFunction(0x00B5)
+            default: return mouseFunction(id)
+            }
+        case .off:
+            return [0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]
+        case .copy:
+            return keyFunction(modifiers: 0x08, usage: 0x06)
+        case .paste:
+            return keyFunction(modifiers: 0x08, usage: 0x19)
+        case .missionControl:
+            return keyFunction(modifiers: 0x01, usage: 0x52)
+        case .browserBack:
+            return keyFunction(modifiers: 0x08, usage: 0x2F)
+        case .browserForward:
+            return keyFunction(modifiers: 0x08, usage: 0x30)
+        case .mouseBack:
+            return mouseFunction(0x04)
+        case .mouseForward:
+            return mouseFunction(0x05)
+        case .previousTrack:
+            return mediaFunction(0x00B6)
+        case .nextTrack:
+            return mediaFunction(0x00B5)
+        }
+    }
+
+    private static func mouseFunction(_ button: UInt8) -> [UInt8] {
+        [0x01, 0x01, button, 0x00, 0x00, 0x00, 0x00]
+    }
+
+    private static func keyFunction(modifiers: UInt8, usage: UInt8) -> [UInt8] {
+        [0x02, 0x02, modifiers, usage, 0x00, 0x00, 0x00]
+    }
+
+    private static func mediaFunction(_ usage: UInt16) -> [UInt8] {
+        [0x0A, 0x02, UInt8((usage >> 8) & 0xFF), UInt8(usage & 0xFF), 0x00, 0x00, 0x00]
+    }
+}
+
+enum SideButtonAction: String, CaseIterable, Identifiable, Sendable {
+    case `default`
+    case off
+    case copy
+    case paste
+    case missionControl
+    case browserBack
+    case browserForward
+    case mouseBack
+    case mouseForward
+    case previousTrack
+    case nextTrack
+
+    var id: String { rawValue }
+
+    func label(for button: UInt8) -> String {
+        switch self {
+        case .default:
+            switch button {
+            case 0x04: return "Default (back)"
+            case 0x05: return "Default (forward)"
+            case 0x06: return "Default (previous)"
+            case 0x07: return "Default (next)"
+            default: return "Default"
+            }
+        case .off: return "Off"
+        case .copy: return "Copy"
+        case .paste: return "Paste"
+        case .missionControl: return "Mission Control"
+        case .browserBack: return "Browser Back"
+        case .browserForward: return "Browser Forward"
+        case .mouseBack: return "Mouse Back"
+        case .mouseForward: return "Mouse Forward"
+        case .previousTrack: return "Previous Track"
+        case .nextTrack: return "Next Track"
+        }
+    }
+
+    static func options(for button: UInt8) -> [SideButtonAction] {
+        let factory = RazerProtocol.functionBlock(action: .default, id: button)
+        return allCases.filter { action in
+            action == .default || RazerProtocol.functionBlock(action: action, id: button) != factory
+        }
+    }
+
+    static func matching(_ block: [UInt8], id: UInt8) -> SideButtonAction? {
+        options(for: id).first { RazerProtocol.functionBlock(action: $0, id: id) == block }
+    }
 }

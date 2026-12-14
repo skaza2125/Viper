@@ -1,10 +1,10 @@
-# Viper
+# RazerMacOS
 
-Menu bar app for the Razer Viper Ultimate on macOS. Razer Synapse does not control this mouse usefully on the Mac, so Viper talks to the dongle directly.
+Menu bar app for Razer mice on macOS. Razer Synapse does not control the Viper Ultimate usefully on the Mac, so RazerMacOS talks to the dongle directly.
 
 It can change DPI, set the logo light, and read battery and charging. The menu bar shows battery by default. Switch that to DPI, or battery and DPI, from the panel.
 
-Viper is not affiliated with Razer. The code is MIT licensed. See [LICENSE](LICENSE).
+RazerMacOS is not affiliated with Razer. The code is MIT licensed. See [LICENSE](LICENSE).
 
 ## Requirements
 
@@ -16,10 +16,10 @@ Viper is not affiliated with Razer. The code is MIT licensed. See [LICENSE](LICE
 
 ```bash
 ./build.sh
-open Viper.app
+open RazerMacOS.app
 ```
 
-The first launch needs **System Settings → Privacy & Security → Input Monitoring → Viper** turned on. Each rebuild changes the ad-hoc signature, so if controls stop working after a build, turn that switch off and on once.
+The first launch needs **System Settings → Privacy & Security → Input Monitoring → RazerMacOS** turned on. Each rebuild changes the ad-hoc signature, so if controls stop working after a build, turn that switch off and on once.
 
 A disk image for other Macs:
 
@@ -36,8 +36,9 @@ Install steps are in [DISTRIBUTION.md](DISTRIBUTION.md).
 |------|--|
 | `Sources/` | Protocol, HID, and the menu bar UI |
 | `Info.plist` | Bundle settings (`LSUIElement`, so it stays out of the Dock) |
-| `build.sh` | Compiles and ad-hoc signs `Viper.app` |
-| `make-dmg.sh` | Builds `Viper-1.0.dmg` |
+| `build.sh` | Compiles and ad-hoc signs `RazerMacOS.app` |
+| `make-dmg.sh` | Builds `RazerMacOS-1.0.dmg` |
+| `Resources/AppIcon.icns` | App icon, from the levels mark |
 | `logos/` | Icon concepts, when present |
 
-`Viper.app` and the DMG are build outputs and are gitignored.
+`RazerMacOS.app` and the DMG are build outputs and are gitignored.

@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP=Viper.app
-DMG=Viper-1.0.dmg
+APP=RazerMacOS.app
+DMG=RazerMacOS-1.0.dmg
 STAGE=.dmg-staging
 
 if [[ ! -d $APP ]]; then
@@ -13,22 +13,22 @@ fi
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/Viper.app"
+ditto "$APP" "$STAGE/RazerMacOS.app"
 ln -s /Applications "$STAGE/Applications"
 cp DISTRIBUTION.md "$STAGE/README.txt"
 
-codesign --verify --deep --strict "$STAGE/Viper.app"
+codesign --verify --deep --strict "$STAGE/RazerMacOS.app"
 
 rm -f /tmp/viper-rw.dmg "$DMG"
-hdiutil create -volname "Viper" -srcfolder "$STAGE" -ov -format UDRW /tmp/viper-rw.dmg
+hdiutil create -volname "RazerMacOS" -srcfolder "$STAGE" -ov -format UDRW /tmp/viper-rw.dmg
 
 ATTACH=$(hdiutil attach -readwrite -noverify -noautoopen /tmp/viper-rw.dmg)
-MOUNT=$(printf '%s\n' "$ATTACH" | sed -n 's/.*\(\/Volumes\/Viper\).*/\1/p' | head -1)
+MOUNT=$(printf '%s\n' "$ATTACH" | sed -n 's/.*\(\/Volumes\/RazerMacOS\).*/\1/p' | head -1)
 
 sleep 1
 osascript <<'EOF'
 tell application "Finder"
-  tell disk "Viper"
+  tell disk "RazerMacOS"
     open
     delay 1
     set current view of container window to icon view
@@ -39,7 +39,7 @@ tell application "Finder"
     set arrangement of viewOptions to not arranged
     set icon size of viewOptions to 96
     set text size of viewOptions to 13
-    set position of item "Viper.app" of container window to {130, 155}
+    set position of item "RazerMacOS.app" of container window to {130, 155}
     set position of item "Applications" of container window to {390, 155}
     try
       set position of item "README.txt" of container window to {260, 300}
